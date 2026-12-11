@@ -57,7 +57,12 @@ en pantalla completa suele quedarse atascado en 60 Hz, aunque tu pantalla vaya m
 
 El objetivo es que funcione con las versiones de **Steam** y de **GOG**. Por ahora solo está probado con la de Steam.
 La de GOG suele traer el mismo juego sin la protección de Steam, pero su ejecutable no tiene por qué ser idéntico, así
-que está pendiente de comprobar. Si el mod no reconoce el ejecutable, no toca nada y lo indica en el registro.
+que está pendiente de comprobar.
+
+Para que eso no sea un problema, el mod **no usa posiciones fijas del ejecutable**: al arrancar busca el código que
+tiene que corregir por su forma (su "huella" de bytes) y lo parchea esté donde esté. Las correcciones de FPS se
+enganchan a Direct3D por su nombre, así que no dependen de la versión. Si alguna huella no aparece, esa corrección no
+se aplica y el registro lo indica; el resto sigue funcionando.
 
 Para cualquier otra versión, el código está abierto: las direcciones y cómo se encontró cada una están en
 [docs/RESEARCH.md](docs/RESEARCH.md) (en inglés), así que se puede adaptar, a mano o con ayuda de una IA.
@@ -87,7 +92,7 @@ Pasos:
    IndyAdventuresTweaks 0.1
    Frame rate: screen's refresh rate on, limit 120 fps
    CreateDevice: full screen 3840x1080 asked at 60 Hz -> the screen's own rate
-   Stutter fix: on (no frame sleep while the next area loads)
+   Stutter fix: on (frame-sleep function found at 0x00656F00)
    ```
 
 Para desinstalar, borra `IndyAdventuresTweaks.asi`.
@@ -123,8 +128,9 @@ En otros sistemas sirve cualquier toolchain MinGW-w64 i686 (`i686-w64-mingw32-gc
 - Los archivos `.asi` son DLL normales de Windows con otra extensión. El juego carga el cargador de ASI
   (`dinput8.dll`) como si fuera DirectInput, y este carga todos los `.asi` de la carpeta.
 - El ejecutable de Steam está protegido por SteamStub, que descifra el código al arrancar. El mod espera a que
-  aparezcan los bytes originales esperados antes de parchear; con otra versión del juego no cambia nada.
-- Tirones: la función que duerme mientras se carga (`0x656F00`, llamada en cada fotograma) vuelve al instante.
+  aparezca el código que busca antes de parchear.
+- Tirones: la función que duerme mientras se carga (llamada en cada fotograma; en el ejecutable de Steam está en
+  `0x656F00`) se busca por su código y se hace volver al instante. El registro indica dónde la encontró.
 - FPS: el mod intercepta la creación del dispositivo de Direct3D 9 (`IDirect3D9::CreateDevice` y
   `IDirect3DDevice9::Reset`) para pedir la frecuencia real de la pantalla, y `IDirect3DDevice9::Present` para limitar
   los FPS.

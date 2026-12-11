@@ -2,9 +2,10 @@
  * IndyAdventuresTweaks: fixes for LEGO Indiana Jones 2: The Adventure Continues (Steam, LEGOIndy2.exe, PE stamp
  * 0x4AE18965).
  *
- * Stutter fix: while the loader thread preloads the next area, FUN_00656f00 makes the main thread sleep until 1/60 s
- *   has passed since the frame started, so above 60 fps every area change drops the game to 60 fps for a moment.
- *   The function is made to return at once (0x656F00: `sub esp,0x10` -> `xor eax,eax; ret`). Setting FixStutter.
+ * Stutter fix: while the loader thread preloads the next area, a per-frame function (0x656F00 in the Steam exe)
+ *   makes the main thread sleep until 1/60 s has passed since the frame started, so above 60 fps every area change
+ *   drops the game to 60 fps for a moment. The function is found by its code and made to return at once
+ *   (`sub esp,0x10` -> `xor eax,eax; ret`). Setting FixStutter.
  *
  * Frame rate: unlocks the refresh rate (the game often gets a 60 Hz full-screen mode) and caps the frame rate at
  * FrameRateLimit, because above 100 fps some jumps fail (PCGamingWiki). See the frame rate section below.
@@ -71,7 +72,7 @@ static CreateDeviceFn g_create_device;
 static ResetFn g_reset;
 static PresentFn g_present;
 static int g_unlock_refresh = 1;
-static int g_fix_stutter = 1;
+static int g_fix_stutter;
 static double g_fps_limit = 100.0;
 static char g_ini[MAX_PATH + 48];
 
@@ -189,28 +190,91 @@ static void ReadIni(void)
 }
 
 /* ---- stutter fix ----------------------------------------------------------------------------------------
- * FUN_00656f00 (called once per frame from 0x710A55): if a load is running ([0xFD7870] != 0) or the loader queue at
- * [0xFD7864] is not empty (+0x20 != +0x24), it computes ms = (1/60 - time since the frame started) * 1000, at least
- * 1, and calls Sleep(ms). The loader runs on its own thread, so the main thread does not need to wait for it. */
-#define LOAD_SLEEP_FN 0x00656F00u
-static const unsigned char k_load_sleep[] = {0x83, 0xec, 0x10, 0x83, 0x3d, 0x70, 0x78, 0xfd, 0x00, 0x00};
-static const unsigned char k_load_sleep_fix[] = {0x31, 0xc0, 0xc3};             /* xor eax,eax; ret */
+ * The frame-sleep function (FUN_00656f00 in the Steam exe, called once per frame): if a load is running or the loader
+ * queue is not empty, it computes ms = (1/60 - time since the frame started) * 1000, at least 1, and calls Sleep(ms).
+ * The loader runs on its own thread, so the main thread does not need to wait for it.
+ *
+ * The function is found by its code, not by a fixed address, so other builds of the game (GOG...) work as long as
+ * the code is the same: the start of the function (absolute addresses and the jump distance left out), then a check
+ * that its body ends as expected (call [Sleep]; xor eax,eax; add esp,0x10; ret) and uses the constant 1/60. */
+static const short k_sleep_sig[] = {      /* -1 = any byte */
+    0x83, 0xec, 0x10,                     /* sub esp,0x10 */
+    0x83, 0x3d, -1, -1, -1, -1, 0x00,     /* cmp dword [load_running],0 */
+    0x75, -1,                             /* jne */
+    0xa1, -1, -1, -1, -1,                 /* mov eax,[loader] */
+    0x8b, 0x48, 0x24,                     /* mov ecx,[eax+0x24] */
+    0x8b, 0x15, -1, -1, -1, -1,           /* mov edx,[loader] */
+    0x8b, 0x42, 0x20,                     /* mov eax,[edx+0x20] */
+    0x3b, 0xc1,                           /* cmp eax,ecx */
+    0x0f, 0x84,                           /* je (return) */
+};
+static const unsigned char k_sleep_fix[] = {0x31, 0xc0, 0xc3};                 /* xor eax,eax; ret */
+
+static int MatchSig(const unsigned char *p, const short *sig, size_t n)
+{
+    for (size_t i = 0; i < n; i++)
+        if (sig[i] >= 0 && p[i] != (unsigned char)sig[i])
+            return 0;
+    return 1;
+}
+
+/* the function body: within 0x100 bytes, "fsubr qword [1/60]" and the tail "call [..]; xor eax,eax; add esp,0x10; ret" */
+static int SleepBodyOk(const unsigned char *f)
+{
+    int sixtieth = 0;
+    for (int i = 0; i < 0x100; i++) {
+        if (f[i] == 0xdc && f[i + 1] == 0x2d) {
+            const double *c = *(const double *const *)(f + i + 2);
+            MEMORY_BASIC_INFORMATION mi;
+            if (VirtualQuery(c, &mi, sizeof mi) && mi.State == MEM_COMMIT && *c > 0.0166 && *c < 0.0167)
+                sixtieth = 1;
+        }
+        if (f[i] == 0xff && f[i + 1] == 0x15 && !memcmp(f + i + 6, "\x33\xc0\x83\xc4\x10\xc3", 6))
+            return sixtieth;
+    }
+    return 0;
+}
+
+/* scan the exe's code section; returns the address of the function, 0 if not (yet) there */
+static uintptr_t FindSleepFn(void)
+{
+    const unsigned char *base = (const unsigned char *)GetModuleHandleA(NULL);
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
+    const IMAGE_SECTION_HEADER *sec = IMAGE_FIRST_SECTION(nt);
+    const size_t n = sizeof k_sleep_sig / sizeof k_sleep_sig[0];
+    uintptr_t found = 0;
+    int count = 0;
+
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, sec++) {
+        const unsigned char *p, *end;
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_EXECUTE) || memcmp(sec->Name, ".text", 5))
+            continue;
+        p = base + sec->VirtualAddress;
+        end = p + sec->Misc.VirtualSize - n - 0x108;
+        for (; p < end; p++)
+            if (p[0] == 0x83 && p[1] == 0xec && MatchSig(p, k_sleep_sig, n) && SleepBodyOk(p)) {
+                found = (uintptr_t)p;
+                count++;
+            }
+    }
+    return count == 1 ? found : 0;          /* not found, or not unique: do nothing */
+}
 
 static DWORD WINAPI StutterFixThread(void *arg)
 {
+    uintptr_t fn = 0;
     (void)arg;
-    /* SteamStub decrypts the code after the DLLs are loaded: wait for the original bytes (60 s at most) */
-    for (int i = 0; i < 6000; i++) {
-        if (!memcmp((const void *)LOAD_SLEEP_FN, k_load_sleep, sizeof k_load_sleep)) {
-            if (Write(LOAD_SLEEP_FN, k_load_sleep_fix, sizeof k_load_sleep_fix))
-                Log("Stutter fix: on (no frame sleep while the next area loads)");
-            else
-                Log("Stutter fix: NOT installed (VirtualProtect failed)");
-            return 0;
-        }
-        Sleep(10);
+    /* the Steam exe's code is decrypted (SteamStub) after the DLLs are loaded: look again for up to 60 s */
+    for (int i = 0; i < 600 && !(fn = FindSleepFn()); i++)
+        Sleep(100);
+    if (!fn) {
+        Log("Stutter fix: NOT installed (the frame-sleep function was not found: different game code?)");
+        return 0;
     }
-    Log("Stutter fix: NOT installed (code not found: other game version?)");
+    if (Write(fn, k_sleep_fix, sizeof k_sleep_fix))
+        Log("Stutter fix: on (frame-sleep function found at 0x%08lX)", (unsigned long)fn);
+    else
+        Log("Stutter fix: NOT installed (VirtualProtect failed)");
     return 0;
 }
 
@@ -245,10 +309,11 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID reserved)
     }
     Log("IndyAdventuresTweaks %s", VERSION);
     stamp = ExeStamp();
-    if (stamp != STAMP_INDY2) {
-        Log("Not the Steam LEGOIndy2.exe (PE stamp 0x%08lX): nothing changed", (unsigned long)stamp);
-        return TRUE;
-    }
+    if (stamp == STAMP_INDY2)
+        Log("Game: Steam LEGOIndy2.exe");
+    else
+        Log("Game: unknown build (PE stamp 0x%08lX): the fixes look for the game's code and skip what they do not find",
+            (unsigned long)stamp);
     ReadIni();
     timeBeginPeriod(1);
     CloseHandle(CreateThread(NULL, 0, FrameRateThread, NULL, 0, NULL));

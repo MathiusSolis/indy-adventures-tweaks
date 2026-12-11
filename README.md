@@ -56,8 +56,12 @@ often gets stuck at 60 Hz, even when your screen is faster. indy-adventures-twea
 
 The goal is for it to work with both the **Steam** and the **GOG** versions. For now it has only been tested with the
 Steam one. The GOG version usually ships the same game without Steam's protection, but its executable is not
-necessarily identical, so that is still to be checked. If the mod does not recognise the executable, it changes
-nothing and says so in the log.
+necessarily identical, so that is still to be checked.
+
+So that this is not a problem, the mod **does not use fixed positions in the executable**: at start-up it looks for
+the code it has to fix by its shape (its byte "fingerprint") and patches it wherever it is. The frame rate fixes hook
+Direct3D by name, so they do not depend on the version. If a fingerprint is not found, that fix is not applied and
+the log says so; the rest keeps working.
 
 For any other version, the code is open: the addresses and how each one was found are in
 [docs/RESEARCH.md](docs/RESEARCH.md), so it can be adapted, by hand or with the help of an AI.
@@ -86,7 +90,7 @@ Steps:
    IndyAdventuresTweaks 0.1
    Frame rate: screen's refresh rate on, limit 120 fps
    CreateDevice: full screen 3840x1080 asked at 60 Hz -> the screen's own rate
-   Stutter fix: on (no frame sleep while the next area loads)
+   Stutter fix: on (frame-sleep function found at 0x00656F00)
    ```
 
 To uninstall, delete `IndyAdventuresTweaks.asi`.
@@ -122,8 +126,9 @@ Any i686 MinGW-w64 toolchain (`i686-w64-mingw32-gcc`) works on other systems.
 - `.asi` files are ordinary Windows DLLs with another extension. The game loads the ASI loader (`dinput8.dll`) as if
   it were DirectInput, and the loader loads every `.asi` in the folder.
 - The Steam executable is protected by SteamStub, which decrypts the code at start-up. The mod waits for the expected
-  original bytes before patching; with any other version of the game it changes nothing.
-- Hitches: the function that sleeps while something loads (`0x656F00`, called every frame) returns at once.
+  code to appear before patching.
+- Hitches: the function that sleeps while something loads (called every frame; at `0x656F00` in the Steam exe) is
+  found by its code and made to return at once. The log says where it was found.
 - Frame rate: the mod hooks the creation of the Direct3D 9 device (`IDirect3D9::CreateDevice` and
   `IDirect3DDevice9::Reset`) to ask for the screen's real refresh rate, and `IDirect3DDevice9::Present` to cap the
   frame rate.

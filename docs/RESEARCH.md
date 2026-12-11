@@ -54,8 +54,18 @@ sleep while loading.
 cleans the stack (`add esp,4`). Tested live first (written to `/proc/PID/mem`), then in the mod: no hitches in the hub
 at 120 fps. The loader runs on its own thread, so it does not need the main thread to wait.
 
-The mod checks the first 10 bytes (`83 ec 10 83 3d 70 78 fd 00 00`) before patching, which also waits for SteamStub to
-decrypt the code.
+The mod finds the function by its code instead of the fixed address, so other builds (GOG) work if the code is the
+same. It scans the exe's `.text` for
+
+```
+83 EC 10  83 3D ?? ?? ?? ?? 00  75 ??  A1 ?? ?? ?? ??  8B 48 24  8B 15 ?? ?? ?? ??  8B 42 20  3B C1  0F 84
+```
+
+(absolute addresses and the jump distance left out), then checks the body: within 0x100 bytes an
+`fsubr qword [x]` whose constant is 1/60, and the tail `FF 15 ?? ?? ?? ?? 33 C0 83 C4 10 C3`
+(`call [Sleep]; xor eax,eax; add esp,0x10; ret`). It patches only if exactly one match is found. In the Steam exe
+the only match is `0x656F00`. The scan is repeated every 100 ms for up to 60 s, until SteamStub has decrypted the
+code.
 
 ## 4. Open: the jump above 100 fps
 
