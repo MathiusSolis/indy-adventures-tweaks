@@ -1,0 +1,6 @@
+IndyAdventuresTweaks.asi
+IndyAdventuresTweaks.log
+IndyAdventuresTweaks-cache/
+build/
+dist/
+*.exe
