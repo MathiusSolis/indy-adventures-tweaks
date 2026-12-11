@@ -53,6 +53,15 @@ en pantalla completa suele quedarse atascado en 60 Hz, aunque tu pantalla vaya m
 - Corregir el salto para poder jugar a más de 100 FPS.
 - Corrección para pantallas panorámicas (de 16:9 a 32:9): en pantallas muy anchas se rompen el HUD y los menús.
 
+## Versiones de las tiendas
+
+El objetivo es que funcione con las versiones de **Steam** y de **GOG**. Por ahora solo está probado con la de Steam.
+La de GOG suele traer el mismo juego sin la protección de Steam, pero su ejecutable no tiene por qué ser idéntico, así
+que está pendiente de comprobar. Si el mod no reconoce el ejecutable, no toca nada y lo indica en el registro.
+
+Para cualquier otra versión, el código está abierto: las direcciones y cómo se encontró cada una están en
+[docs/RESEARCH.md](docs/RESEARCH.md) (en inglés), así que se puede adaptar, a mano o con ayuda de una IA.
+
 ## Instalación
 
 Por ahora no hay releases para descargar: hay que compilarlo (ver
