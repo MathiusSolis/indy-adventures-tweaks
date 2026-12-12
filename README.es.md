@@ -52,6 +52,9 @@ en pantalla completa suele quedarse atascado en 60 Hz, aunque tu pantalla vaya m
 
 - Corregir el salto para poder jugar a más de 100 FPS.
 - Corrección para pantallas panorámicas (de 16:9 a 32:9): en pantallas muy anchas se rompen el HUD y los menús.
+- Un ajuste del **campo de visión (FOV)** de la cámara, como el de
+  [pirates-tweaks](https://github.com/MathiusSolis/pirates-tweaks): útil en pantallas panorámicas, donde la vista puede
+  sentirse demasiado cerrada.
 
 ## Versiones de las tiendas
 
