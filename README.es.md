@@ -17,7 +17,17 @@ Es el comienzo del mod: más adelante se sumarán otras mejoras, como la correcc
 
 ## Qué corrige
 
-### Tirones al cambiar de zona
+### Tirones (stuttering)
+
+> [!NOTE]
+> **Los tirones no tienen que ver con la tasa de FPS en sí**, sino con cómo trabaja el juego por dentro: espera a
+> propósito mientras se carga algo. Eso es lo que corrige el mod. En este juego la caída es a 60 FPS, así que jugando
+> a 60 no se nota; por encima de eso ocurre a cualquier tasa, sea 75, 200 o 400, y mientras más alta, más se nota.
+>
+> Probado entre 60 y 120 FPS. Esta corrección no tiene un límite propio, pero el juego sí: por encima de 100 FPS
+> fallan algunos saltos (ver [Problemas conocidos](#problemas-conocidos)).
+
+#### Tirones al cambiar de zona
 
 Mientras juegas, el juego carga en segundo plano la zona hacia la que te acercas, para que al entrar no haya pantalla
 de carga. En el hub, por ejemplo, eso pasa cada vez que vas de una parte a otra.
@@ -31,9 +41,7 @@ porque ya ibas a 60.
 indy-adventures-tweaks quita esa espera. La carga sigue funcionando igual, en su propio hilo; solo que el juego ya
 no se frena mientras tanto.
 
-Esta corrección no depende de la tasa de FPS. Se probó en el hub a 120 FPS, cruzando ida y vuelta entre zonas que
-antes daban tirón: ningún tirón. Lo que sí tiene un límite es el propio juego: por encima de 100 FPS fallan algunos
-saltos (ver [Problemas conocidos](#problemas-conocidos)).
+Probado en el hub a 120 FPS, cruzando ida y vuelta entre zonas que antes daban tirón: ningún tirón.
 
 ### FPS por encima de 60
 

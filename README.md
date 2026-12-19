@@ -17,7 +17,18 @@ This is where the mod starts: more improvements will follow, such as a fix for w
 
 ## What it fixes
 
-### Hitches when changing areas
+### Stuttering
+
+> [!NOTE]
+> **The hitches have nothing to do with the frame rate itself**, but with how the game works inside: it waits on
+> purpose while something loads. That is what the mod fixes. In this game the drop is to 60 fps, so if you play at 60
+> you do not notice it; above that it happens at any rate, be it 75, 200 or 400, and the higher the rate, the more you
+> notice it.
+>
+> Tested between 60 and 120 fps. This fix has no limit of its own, but the game does: above 100 fps some jumps fail
+> (see [Known issues](#known-issues)).
+
+#### Hitches when changing areas
 
 While you play, the game loads the area you are heading for in the background, so there is no loading screen when
 you walk in. In the hub, for example, that happens every time you go from one part to another.
@@ -31,9 +42,7 @@ already.
 indy-adventures-tweaks removes that wait. Loading works just the same, on its own thread; the game simply no longer
 slows down meanwhile.
 
-This fix does not depend on the frame rate. It was tested in the hub at 120 fps, crossing back and forth between areas
-that used to hitch: no hitches. What does have a limit is the game itself: above 100 fps some jumps fail (see [Known
-issues](#known-issues)).
+Tested in the hub at 120 fps, crossing back and forth between areas that used to hitch: no hitches.
 
 ### Frame rates above 60
 
