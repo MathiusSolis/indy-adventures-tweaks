@@ -23,14 +23,17 @@ Mientras juegas, el juego carga en segundo plano la zona hacia la que te acercas
 de carga. En el hub, por ejemplo, eso pasa cada vez que vas de una parte a otra.
 
 El problema es una regla del propio juego: **mientras se está cargando algo, el juego no deja pasar de 60 FPS**. En
-cada fotograma espera lo que falte para completar 1/60 de segundo, para dejarle tiempo de CPU al cargador. Era
-sensato para los procesadores de 2009; hoy, si juegas a 120 FPS, cada carga hace que el juego caiga de golpe a 60 y
-vuelva a subir, y eso se nota como un tirón. A 60 FPS no se nota, porque ya ibas a 60.
+cada fotograma espera lo que falte para completar 1/60 de segundo, para dejarle tiempo de CPU al cargador. Era sensato
+para los procesadores de 2009; hoy, si juegas por encima de 60 FPS, cada carga hace que el juego caiga de golpe a 60 y
+vuelva a subir, y eso se nota como un tirón. Mientras más alta sea tu tasa de FPS, más se nota. A 60 FPS no se nota,
+porque ya ibas a 60.
 
 indy-adventures-tweaks quita esa espera. La carga sigue funcionando igual, en su propio hilo; solo que el juego ya
 no se frena mientras tanto.
 
-Probado en el hub a 120 FPS, cruzando ida y vuelta entre zonas que antes daban tirón: ningún tirón.
+Esta corrección no depende de la tasa de FPS. Se probó en el hub a 120 FPS, cruzando ida y vuelta entre zonas que
+antes daban tirón: ningún tirón. Lo que sí tiene un límite es el propio juego: por encima de 100 FPS fallan algunos
+saltos (ver [Problemas conocidos](#problemas-conocidos)).
 
 ### FPS por encima de 60
 

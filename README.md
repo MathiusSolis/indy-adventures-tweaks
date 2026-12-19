@@ -24,13 +24,16 @@ you walk in. In the hub, for example, that happens every time you go from one pa
 
 The problem is one of the game's own rules: **while something is loading, the game does not go above 60 fps**. On
 every frame it waits for whatever is left of 1/60 of a second, to leave CPU time to the loader. That made sense for
-2009 processors; today, if you play at 120 fps, every load drops the game to 60 and back up again, and you feel it as
-a hitch. At 60 fps you do not notice, because you were at 60 already.
+2009 processors; today, if you play above 60 fps, every load drops the game to 60 and back up again, and you feel it
+as a hitch. The higher your frame rate, the more you notice it. At 60 fps you do not notice, because you were at 60
+already.
 
 indy-adventures-tweaks removes that wait. Loading works just the same, on its own thread; the game simply no longer
 slows down meanwhile.
 
-Tested in the hub at 120 fps, crossing back and forth between areas that used to hitch: no hitches.
+This fix does not depend on the frame rate. It was tested in the hub at 120 fps, crossing back and forth between areas
+that used to hitch: no hitches. What does have a limit is the game itself: above 100 fps some jumps fail (see [Known
+issues](#known-issues)).
 
 ### Frame rates above 60
 
